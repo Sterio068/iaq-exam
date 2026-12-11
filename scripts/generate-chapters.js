@@ -21,6 +21,19 @@ const { PAGES } = require('./chapter-content');
 const ROOT = path.resolve(__dirname, '..');
 const SITE = 'https://iaqexam.org';
 const TODAY = new Date().toISOString().slice(0, 10);
+const OG_IMAGE = `${SITE}/img/og-cover.png`;
+
+// 重跑時沿用既有頁面上的 dateModified，避免內容沒變卻把 dateModified／sitemap lastmod 改成今天
+function existingDateModified(slug) {
+  const file = path.join(ROOT, `${slug}.html`);
+  if (!fs.existsSync(file)) return undefined;
+  const html = fs.readFileSync(file, 'utf8');
+  return (html.match(/"dateModified":\s*"(\d{4}-\d{2}-\d{2})"/) || [])[1];
+}
+
+function resolveDateModified(page) {
+  return page.dateModified || existingDateModified(page.slug) || TODAY;
+}
 // 16 個章節頁首次上線日（94580ec）；重新產生時不得改寫首次發布日期
 const FIRST_PUBLISHED = '2026-06-23';
 
@@ -71,7 +84,7 @@ function buildJsonLd(page) {
       description: page.description,
       inLanguage: 'zh-TW',
       datePublished: page.datePublished || FIRST_PUBLISHED,
-      dateModified: page.dateModified || TODAY,
+      dateModified: resolveDateModified(page),
       mainEntityOfPage: { '@type': 'WebPage', '@id': url },
       isPartOf: { '@id': `${SITE}/#website` },
       publisher: { '@id': `${SITE}/#organization` }
@@ -161,6 +174,17 @@ function renderPage(page, allPages, questions) {
         gtag('config', 'G-KX606NGNKW');
     </script>
     <link rel="canonical" href="${url}">
+    <meta property="og:title" content="${escapeHtml(page.title)}｜室內空品題庫備考系統">
+    <meta property="og:description" content="${escapeHtml(page.description)}">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="${url}">
+    <meta property="og:site_name" content="室內空品題庫備考系統">
+    <meta property="og:image" content="${OG_IMAGE}">
+    <meta property="og:locale" content="zh_TW">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${escapeHtml(page.title)}｜室內空品題庫備考系統">
+    <meta name="twitter:description" content="${escapeHtml(page.description)}">
+    <meta name="twitter:image" content="${OG_IMAGE}">
     <link rel="stylesheet" href="/css/style.css">
     <title>${escapeHtml(page.title)}｜室內空品題庫備考系統</title>
     <script type="application/ld+json">
@@ -200,7 +224,7 @@ function updateSitemap(pages) {
 
   const chapterBlocks = pages.map(
     (p) =>
-      `  <url>\n    <loc>${SITE}/${p.slug}</loc>\n    <lastmod>${TODAY}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`
+      `  <url>\n    <loc>${SITE}/${p.slug}</loc>\n    <lastmod>${resolveDateModified(p)}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`
   );
 
   const all = [...kept.map((b) => '  ' + b.trim()), ...chapterBlocks].join('\n');
