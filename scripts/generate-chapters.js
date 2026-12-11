@@ -21,6 +21,8 @@ const { PAGES } = require('./chapter-content');
 const ROOT = path.resolve(__dirname, '..');
 const SITE = 'https://iaqexam.org';
 const TODAY = new Date().toISOString().slice(0, 10);
+// 16 個章節頁首次上線日（94580ec）；重新產生時不得改寫首次發布日期
+const FIRST_PUBLISHED = '2026-06-23';
 
 // ---- 載入並驗證題庫 ----
 function loadQuestionsById() {
@@ -68,7 +70,7 @@ function buildJsonLd(page) {
       headline: page.h1,
       description: page.description,
       inLanguage: 'zh-TW',
-      datePublished: page.datePublished || TODAY,
+      datePublished: page.datePublished || FIRST_PUBLISHED,
       dateModified: page.dateModified || TODAY,
       mainEntityOfPage: { '@type': 'WebPage', '@id': url },
       isPartOf: { '@id': `${SITE}/#website` },
