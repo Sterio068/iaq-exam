@@ -115,7 +115,7 @@ function stripTitle(h1) {
   return h1.replace(/重點整理|重點$/g, '重點').replace(/（[^）]*）/g, (m) => m);
 }
 
-function renderPage(page, allPages) {
+function renderPage(page, allPages, questions) {
   const url = `${SITE}/${page.slug}`;
   const jsonLd = buildJsonLd(page);
   const sectionsHtml = page.sections
@@ -133,6 +133,10 @@ function renderPage(page, allPages) {
       .join('\n');
     faqHtml = `    <section class="info-card">\n        <h2>常見問題</h2>\n        <ul>\n${items}\n        </ul>\n    </section>`;
   }
+
+  const examplesHtml = page.examples?.length
+    ? `    <section class="info-card">\n        <h2>題庫例題與查核線索</h2>\n        <p>下列題號可在站內題庫查閱；本頁以題目所測觀念重新整理，正式法規與標準仍以主管機關公告為準。</p>\n        <ul>\n${page.examples.map((id) => { const q = questions[id]; return `          <li><strong>${escapeHtml(id)}</strong>：${escapeHtml(q?.explanation || '請回到題庫查看題目與解題說明。')}</li>`; }).join('\n')}\n        </ul>\n    </section>`
+    : '';
 
   const { chapterLinks, guideLinks } = buildRelatedLinks(page, allPages);
   const navLabel = NAV_LABEL[page.nav] || '相關章節';
@@ -160,6 +164,8 @@ function renderPage(page, allPages) {
     <script type="application/ld+json">
 ${jsonLd}
     </script>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2306490072598524" crossorigin="anonymous"></script>
+    <script>(adsbygoogle=window.adsbygoogle||[]).push({google_ad_client:"ca-pub-2306490072598524",enable_page_level_ads:true});</script>
 </head>
 <body>
 <header class="header">
@@ -168,7 +174,8 @@ ${jsonLd}
 </header>
 <main class="container info-page">
 ${sectionsHtml}
-${faqHtml ? faqHtml + '\n' : ''}${relatedHtml}
+${faqHtml ? faqHtml + '\n' : ''}${examplesHtml ? examplesHtml + '\n' : ''}${relatedHtml}
+<footer class="footer"><p>內容維護：SterioCheng。本站為民間備考整理，非主管機關或專業意見；發現題目、來源或法規疑義可由<a href="/contact">聯絡回報</a>提出。</p></footer>
 </main>
 </body>
 </html>
@@ -273,7 +280,7 @@ function main() {
 
   // 產生頁面
   for (const page of PAGES) {
-    const html = renderPage(page, PAGES);
+    const html = renderPage(page, PAGES, byId);
     fs.writeFileSync(path.join(ROOT, `${page.slug}.html`), html);
   }
   console.log(`已產生 ${PAGES.length} 個章節重點頁`);
