@@ -1737,3 +1737,29 @@ body.exam-mode .ad-container {
     opacity: 0;
     transform: translateY(8px);
 }
+
+.example-list > li {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--separator);
+}
+
+.example-list > li:last-child {
+    border-bottom: 0;
+}
+
+.example-list .example-q {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.example-list .example-options {
+    list-style: none;
+    padding-left: 4px;
+    margin: 4px 0 6px;
+}
+
+.example-list .example-id {
+    font-size: 0.8125rem;
+    opacity: 0.75;
+}

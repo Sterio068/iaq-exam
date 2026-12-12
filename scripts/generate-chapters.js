@@ -31,8 +31,14 @@ function existingDateModified(slug) {
   return (html.match(/"dateModified":\s*"(\d{4}-\d{2}-\d{2})"/) || [])[1];
 }
 
+// 章節模板或內容整批修訂時更新此日期（2026-12-12：例題改為附題目與答案、罰則對照條文重寫）
+const CONTENT_REVISION = '2026-12-12';
+
 function resolveDateModified(page) {
-  return page.dateModified || existingDateModified(page.slug) || TODAY;
+  if (page.dateModified) return page.dateModified;
+  const existing = existingDateModified(page.slug);
+  if (!existing) return TODAY;
+  return existing > CONTENT_REVISION ? existing : CONTENT_REVISION;
 }
 // 16 個章節頁首次上線日（94580ec）；重新產生時不得改寫首次發布日期
 const FIRST_PUBLISHED = '2026-06-23';
@@ -56,6 +62,30 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// 例題呈現：題目、選項、答案、解析
+function formatAnswerText(answer) {
+  const text = String(answer || '').replace(/^\s*1\.\s*/, '').trim();
+  const parts = text.split(/。\s+/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 3) {
+    return `<ul>${parts.map((p) => `<li>${escapeHtml(p.replace(/。$/, ''))}</li>`).join('')}</ul>`;
+  }
+  return escapeHtml(text);
+}
+
+function renderExample(id, q) {
+  if (!q) return `          <li>${escapeHtml(id)}</li>`;
+  let body = `<p class="example-q">${escapeHtml(q.question)}</p>`;
+  if (q.type === 'choice' && q.options) {
+    body += `<ul class="example-options">${Object.entries(q.options).map(([k, v]) => `<li>${escapeHtml(k)}. ${escapeHtml(v)}</li>`).join('')}</ul>`;
+    const ans = q.options[q.answer] ? `${q.answer}. ${q.options[q.answer]}` : q.answer;
+    body += `<p><strong>答案：</strong>${escapeHtml(ans)}</p>`;
+  } else {
+    body += `<div><strong>答案：</strong>${formatAnswerText(q.answer)}</div>`;
+  }
+  if (q.explanation) body += `<p><strong>解析：</strong>${escapeHtml(q.explanation)}</p>`;
+  return `          <li>${body}<p class="example-id">題號 ${escapeHtml(id)}</p></li>`;
 }
 
 // 互連分組標籤
@@ -150,7 +180,11 @@ function renderPage(page, allPages, questions) {
   }
 
   const examplesHtml = page.examples?.length
-    ? `    <section class="info-card">\n        <h2>題庫例題與查核線索</h2>\n        <p>下列題號可在站內題庫查閱；本頁以題目所測觀念重新整理，正式法規與標準仍以主管機關公告為準。</p>\n        <ul>\n${page.examples.map((id) => { const q = questions[id]; return `          <li><strong>${escapeHtml(id)}</strong>：${escapeHtml(q?.explanation || '請回到題庫查看題目與解題說明。')}</li>`; }).join('\n')}\n        </ul>\n    </section>`
+    ? `    <section class="info-card">\n        <h2>題庫例題與解答</h2>\n        <p>以下例題取自站內題庫，附上題目、答案與解析，方便讀完本章立刻自我檢查。正式法規與標準仍以主管機關公告為準。</p>\n        <ol class="example-list">\n${page.examples.map((id) => renderExample(id, questions[id])).join('\n')}\n        </ol>\n    </section>`
+    : '';
+
+  const sourcesHtml = page.sources?.length
+    ? `    <section class="info-card">\n        <h2>法規依據</h2>\n        <ul>\n${page.sources.map((src) => `          <li><a href="${escapeHtml(src.url)}" rel="noopener" target="_blank">${escapeHtml(src.label)}</a></li>`).join('\n')}\n        </ul>\n        <p>條文與金額於 ${escapeHtml(page.checked || resolveDateModified(page))} 對照全國法規資料庫查核。</p>\n    </section>`
     : '';
 
   const { chapterLinks, guideLinks } = buildRelatedLinks(page, allPages);
@@ -200,8 +234,8 @@ ${jsonLd}
 </header>
 <main class="container info-page">
 ${sectionsHtml}
-${faqHtml ? faqHtml + '\n' : ''}${examplesHtml ? examplesHtml + '\n' : ''}${relatedHtml}
-<footer class="footer"><p>內容維護：SterioCheng。本站為民間備考整理，非主管機關或專業意見；發現題目、來源或法規疑義可由<a href="/contact">聯絡回報</a>提出。</p></footer>
+${faqHtml ? faqHtml + '\n' : ''}${examplesHtml ? examplesHtml + '\n' : ''}${sourcesHtml ? sourcesHtml + '\n' : ''}${relatedHtml}
+<footer class="footer"><p>內容維護：SterioCheng。最後更新：${escapeHtml(resolveDateModified(page))}。本站為民間備考整理，非主管機關或專業意見；發現題目、來源或法規疑義可由<a href="/contact">聯絡回報</a>提出。</p></footer>
 </main>
 </body>
 </html>

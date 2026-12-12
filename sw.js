@@ -1,5 +1,5 @@
 // Service Worker for Indoor Air Quality Exam System
-const CACHE_NAME = 'iaq-exam-v1';
+const CACHE_NAME = 'iaq-exam-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
