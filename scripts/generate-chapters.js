@@ -160,6 +160,46 @@ function stripTitle(h1) {
   return h1.replace(/重點整理|重點$/g, '重點').replace(/（[^）]*）/g, (m) => m);
 }
 
+const CALC_OPTIONS = [
+  { key: 'co2', label: '二氧化碳 CO2（標準 1,000 ppm）' },
+  { key: 'co', label: '一氧化碳 CO（標準 9 ppm）' },
+  { key: 'o3', label: '臭氧 O3（標準 0.06 ppm）' }
+];
+
+function renderCalculator(defaultKey) {
+  const options = CALC_OPTIONS.map(
+    (o) => `<option value="${o.key}"${o.key === defaultKey ? ' selected' : ''}>${escapeHtml(o.label)}</option>`
+  ).join('');
+  return `        <div class="avg-calc" data-avg-calc>
+            <h3>8 小時平均判定計算器</h3>
+            <p><label>污染物 <select data-avg-pollutant>${options}</select></label></p>
+            <p><label>輸入每小時測值（以空白、逗號或換行分隔，單位 ppm）<br><textarea data-avg-values rows="3" style="width:100%;max-width:36rem;font:inherit;" placeholder="例：850 1000 1200 800 1150 900 950 800"></textarea></label></p>
+            <p data-avg-result aria-live="polite">輸入測值後會即時算出平均並判定。</p>
+            <p style="font-size:.9em;">依室內空氣品質標準第 3、4 條：8 小時值是連續八小時各測值的算術平均；平均未超過標準值才符合，且場所公告的各項目都要分別未超標。本工具只供練習，不是正式檢測報告。</p>
+        </div>`;
+}
+
+function renderAnswer(answer) {
+  const parts = [`        <p>${answer.lead.trim()}</p>`];
+  if (answer.formula) parts.push(`        <p><strong>公式：</strong>${escapeHtml(answer.formula)}</p>`);
+  if (answer.table) {
+    const t = answer.table;
+    const head = t.head.map((h) => `<th>${escapeHtml(h)}</th>`).join('');
+    const rows = t.rows
+      .map((r) => `            <tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`)
+      .join('\n');
+    parts.push(
+      `        <table class="std-table">${t.caption ? `\n            <caption>${escapeHtml(t.caption)}</caption>` : ''}\n            <thead><tr>${head}</tr></thead>\n            <tbody>\n${rows}\n            </tbody>\n        </table>`
+    );
+  }
+  if (answer.calculator) parts.push(renderCalculator(answer.calculator));
+  if (answer.next?.length) {
+    const links = answer.next.map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`).join('｜');
+    parts.push(`        <p><strong>下一步：</strong>${links}</p>`);
+  }
+  return `    <section class="info-card" id="answer">\n        <h2>${escapeHtml(answer.h2)}</h2>\n${parts.join('\n')}\n    </section>`;
+}
+
 function renderPage(page, allPages, questions) {
   const url = `${SITE}/${page.slug}`;
   const jsonLd = buildJsonLd(page);
@@ -169,6 +209,9 @@ function renderPage(page, allPages, questions) {
         `    <section class="info-card">\n        <h2>${escapeHtml(s.h2)}</h2>\n        ${s.html.trim()}\n    </section>`
     )
     .join('\n');
+
+  // 2026-12-14：重點答案區塊（只有設定 page.answer 的頁面才會輸出，其他章節頁輸出不變）
+  const answerHtml = page.answer ? renderAnswer(page.answer) : '';
 
   // FAQ 區塊（呈現於頁面，與 JSON-LD 對應）
   let faqHtml = '';
@@ -233,11 +276,11 @@ ${jsonLd}
     <p><a href="/" style="color:rgba(255,255,255,.72);text-decoration:none;">返回首頁</a></p>
 </header>
 <main class="container info-page">
-${sectionsHtml}
+${answerHtml ? answerHtml + '\n' : ''}${sectionsHtml}
 ${faqHtml ? faqHtml + '\n' : ''}${examplesHtml ? examplesHtml + '\n' : ''}${sourcesHtml ? sourcesHtml + '\n' : ''}${relatedHtml}
 <footer class="footer"><p>內容維護：SterioCheng。最後更新：${escapeHtml(resolveDateModified(page))}。本站為民間備考整理，非主管機關或專業意見；發現題目、來源或法規疑義可由<a href="/contact">聯絡回報</a>提出。</p></footer>
 </main>
-</body>
+${page.answer?.calculator ? '<script src="/js/avg-calc.js" defer></script>\n' : ''}</body>
 </html>
 `;
 }
